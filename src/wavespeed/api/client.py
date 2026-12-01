@@ -48,6 +48,17 @@ class _TaskFailedError(RuntimeError):
     """The task itself reported status ``failed``; a task-level re-run is allowed."""
 
 
+def _with_details(result: dict, data: dict) -> dict:
+    """Add the API's optional ``details`` (structured information about the outputs) to a result.
+
+    The key is present only when the model returned one, so results without it are unchanged.
+    """
+    details = data.get("details") if isinstance(data, dict) else None
+    if details:
+        result["details"] = details
+    return result
+
+
 class Client:
     """WaveSpeed API client.
 
@@ -352,7 +363,7 @@ class Client:
             status = data.get("status")
 
             if status == "completed":
-                return {"outputs": data.get("outputs", [])}
+                return _with_details({"outputs": data.get("outputs", [])}, data)
 
             if status in ("failed", "cancelled", "timeout", "deleted"):
                 error = data.get("error") or "Unknown error"
@@ -450,7 +461,7 @@ class Client:
                             self._format_sync_mode_error(sync_result.get("data", {}))
                         )
                     data = sync_result.get("data", {})
-                    return {"outputs": data.get("outputs", [])}
+                    return _with_details({"outputs": data.get("outputs", [])}, data)
 
                 return self._wait(request_id, timeout, poll_interval)
 
@@ -548,20 +559,26 @@ class Client:
                             "error": error_msg,
                         }
 
-                    return {
-                        "status": "completed",
-                        "outputs": data.get("outputs", []),
-                        "task_id": task_id,
-                        "error": None,
-                    }
+                    return _with_details(
+                        {
+                            "status": "completed",
+                            "outputs": data.get("outputs", []),
+                            "task_id": task_id,
+                            "error": None,
+                        },
+                        data,
+                    )
 
                 result = self._wait(request_id, timeout, poll_interval)
-                return {
-                    "status": "completed",
-                    "outputs": result.get("outputs", []),
-                    "task_id": request_id,
-                    "error": None,
-                }
+                return _with_details(
+                    {
+                        "status": "completed",
+                        "outputs": result.get("outputs", []),
+                        "task_id": request_id,
+                        "error": None,
+                    },
+                    result,
+                )
 
             except Exception as e:  # noqa: BLE001 - by design: never raises
                 if self._is_retryable_error(e) and attempt < task_retries:

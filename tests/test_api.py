@@ -279,6 +279,35 @@ class TestClient(unittest.TestCase):
         result = client.run("wavespeed-ai/z-image/turbo", {"prompt": "test"})
 
         self.assertEqual(result["outputs"], ["https://example.com/out.png"])
+        self.assertNotIn("details", result)
+
+    @patch("wavespeed.api.client.requests.get")
+    @patch("wavespeed.api.client.requests.post")
+    def test_run_carries_details_when_the_model_returns_them(self, mock_post, mock_get):
+        """run() adds the optional details object next to outputs."""
+        mock_post_response = MagicMock()
+        mock_post_response.status_code = 200
+        mock_post_response.json.return_value = {"data": {"id": "req-123"}}
+        mock_post.return_value = mock_post_response
+
+        details = {"tracks": [{"type": "video"}, {"type": "subtitle"}]}
+        mock_get_response = MagicMock()
+        mock_get_response.status_code = 200
+        mock_get_response.json.return_value = {
+            "data": {
+                "status": "completed",
+                "outputs": ["https://example.com/a.mp4", "https://example.com/a.srt"],
+                "details": details,
+            }
+        }
+        mock_get.return_value = mock_get_response
+
+        client = Client(api_key="test-key")
+        result = client.run(
+            "wavespeed-ai/example", {"video": "https://example.com/in.mp4"}
+        )
+
+        self.assertEqual(result["details"], details)
 
     @patch("wavespeed.api.client.requests.get")
     @patch("wavespeed.api.client.requests.post")
