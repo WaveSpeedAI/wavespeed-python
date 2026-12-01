@@ -20,7 +20,9 @@ jobs:
   # carrying annotations import `from __future__ import annotations`; this
   # matrix is what keeps that from silently regressing.
   test:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to an image that no longer offers Python 3.8 and 3.9, which this
+    # package still supports (requires-python >= 3.8).
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
